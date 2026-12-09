@@ -1,0 +1,38 @@
+name: Unpack and Build for Yandex Games
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать репозиторий
+        uses: actions/checkout@v4
+
+      - name: Распаковать project.zip
+        run: |
+          mkdir -p unpacked
+          unzip -q project.zip -d unpacked
+
+      - name: Найти корень проекта и собрать
+        run: |
+          PKG_DIR=$(find unpacked -name "package.json" -not -path "*/node_modules/*" | head -n 1 | xargs dirname)
+          echo "Папка проекта: $PKG_DIR"
+          cd "$PKG_DIR"
+          npm install
+          npm run build
+          if [ -d "dist" ]; then
+            cd dist && zip -r "$GITHUB_WORKSPACE/yandex-game.zip" .
+          elif [ -d "build" ]; then
+            cd build && zip -r "$GITHUB_WORKSPACE/yandex-game.zip" .
+          else
+            echo "Папка dist или build не найдена!" && exit 1
+          fi
+
+      - name: Скачать готовый архив для Яндекс Игр
+        uses: actions/upload-artifact@v4
+        with:
+          name: yandex-game-ready
+          path: yandex-game.zip
