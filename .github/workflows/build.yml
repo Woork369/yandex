@@ -11,6 +11,16 @@ jobs:
       - name: Скачать репозиторий
         uses: actions/checkout@v4
 
+      - name: Установить pnpm и Node.js
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Настроить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Распаковать project.zip
         run: |
           mkdir -p unpacked
@@ -21,14 +31,14 @@ jobs:
           PKG_DIR=$(find unpacked -name "package.json" -not -path "*/node_modules/*" | head -n 1 | xargs dirname)
           echo "Папка проекта: $PKG_DIR"
           cd "$PKG_DIR"
-          npm install
-          npm run build
+          pnpm install --no-frozen-lockfile
+          pnpm run build
           if [ -d "dist" ]; then
             cd dist && zip -r "$GITHUB_WORKSPACE/yandex-game.zip" .
           elif [ -d "build" ]; then
             cd build && zip -r "$GITHUB_WORKSPACE/yandex-game.zip" .
           else
-            echo "Папка dist или build не найдена!" && exit 1
+            echo "Папка dist или build не найдена! Содержимое:" && ls -la && exit 1
           fi
 
       - name: Скачать готовый архив для Яндекс Игр
