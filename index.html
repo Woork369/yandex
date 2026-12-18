@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Помощник Лето AI</title>
+  <title>Лето Mini-GPT</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -80,12 +80,6 @@
       align-self: flex-end;
       border-bottom-right-radius: 4px;
     }
-    .meta {
-      font-size: 11px;
-      color: #888;
-      margin-top: 5px;
-      text-align: right;
-    }
     .quick-prompts {
       background: rgba(255, 255, 255, 0.85);
       padding: 8px 12px;
@@ -144,23 +138,23 @@
   <div class="header">
     <div class="avatar">Л</div>
     <div>
-      <div class="title">Помощник Лето AI ✓</div>
-      <div class="status" id="botStatus">Загрузка весов нейросети...</div>
+      <div class="title">Лето Mini-GPT ✓</div>
+      <div class="status" id="botStatus">Загрузка трансформера...</div>
     </div>
   </div>
 
   <div class="messages" id="chatBox">
     <div class="msg bot">
-      Привет! Я нейросеть мессенджера <b>Лето</b>. Задайте вопрос или нажмите на подсказку ниже!
+      Привет! Я генеративный <b>Mini-GPT</b> мессенджера <b>Лето</b>. Я сам придумываю и печатаю слова по очереди. Спроси меня о чём-нибудь!
     </div>
   </div>
 
   <div class="quick-prompts">
-    <button class="chip" onclick="askQuick('как включить снег и гирлянду')">❄️ Новогодний ивент</button>
-    <button class="chip" onclick="askQuick('как включить двухфакторную аутентификацию')">🔒 Безопасность 2FA</button>
-    <button class="chip" onclick="askQuick('где скачать приложение на телефон apk')">📱 Скачать APK</button>
-    <button class="chip" onclick="askQuick('как сделать бэкап переписки')">💾 Бэкап данных</button>
-    <button class="chip" onclick="askQuick('поменять анимацию отправки самолетика')">✈️ Анимации</button>
+    <button class="chip" onclick="askQuick('привет')">👋 Привет</button>
+    <button class="chip" onclick="askQuick('какие есть каналы')">📢 Каналы</button>
+    <button class="chip" onclick="askQuick('как включить снег')">❄️ Снег</button>
+    <button class="chip" onclick="askQuick('кто ты')">🤖 Кто ты</button>
+    <button class="chip" onclick="askQuick('как защитить аккаунт')">🔒 Защита</button>
   </div>
 
   <div class="input-area">
@@ -170,18 +164,23 @@
 </div>
 
 <script>
-let letoBrain = null;
+let gptModel = null;
+let word2idx = {};
+let idx2word = {};
 
-// Ищем файл leto_ai_brain.json в той же папке, где лежит этот HTML
-fetch('./leto_ai_brain.json')
+fetch('./leto_minigpt_web.json')
   .then(res => {
-    if (!res.ok) throw new Error('Файл leto_ai_brain.json не найден в папке');
+    if (!res.ok) throw new Error('Файл leto_minigpt_web.json не найден в папке');
     return res.json();
   })
   .then(data => {
-    letoBrain = data;
+    gptModel = data;
+    data.config.vocab.forEach((w, i) => {
+      word2idx[w] = i;
+      idx2word[i] = w;
+    });
     const statusEl = document.getElementById('botStatus');
-    statusEl.textContent = 'в сети • нейросеть активна';
+    statusEl.textContent = 'в сети • генерация слов активна';
     statusEl.classList.remove('error');
   })
   .catch(err => {
@@ -189,86 +188,148 @@ fetch('./leto_ai_brain.json')
     statusEl.textContent = 'ошибка загрузки (нужен http-сервер или GitHub)';
     statusEl.classList.add('error');
     addMessage(
-      '⚠️ <b>Не удалось прочитать leto_ai_brain.json.</b><br>Убедитесь, что файл лежит в одной папке с HTML, а страница открыта через локальный сервер (<code>http://localhost:8000</code>) или на <b>GitHub Pages</b>.',
+      '⚠️ <b>Не удалось прочитать leto_minigpt_web.json.</b><br>Положите файл рядом с HTML и откройте через локальный сервер (<code>http://localhost:8000</code>) или на <b>GitHub Pages</b>.',
       'bot'
     );
   });
 
-function predictLetoAI(userText) {
-  if (!letoBrain) return { text: "Нейросеть ещё не загружена.", conf: 0 };
-
-  const cleanWords = userText.toLowerCase().replace(/[^\wа-яё\s]/gi, '').split(/\s+/).filter(Boolean);
-  const seq = new Array(12).fill(0);
-  for (let i = 0; i < Math.min(cleanWords.length, 12); i++) {
-    const idx = letoBrain.vocab.indexOf(cleanWords[i]);
-    seq[i] = idx !== -1 ? idx : 1;
-  }
-
-  // Слой 1 и 2: Embedding + GlobalAveragePooling1D
-  const embDim = letoBrain.weights.embedding[0].length;
-  const pooled = new Array(embDim).fill(0);
-  for (let i = 0; i < 12; i++) {
-    const wordVec = letoBrain.weights.embedding[seq[i]];
-    for (let j = 0; j < embDim; j++) {
-      pooled[j] += wordVec[j] / 12;
-    }
-  }
-
-  // Слой 3: Dense 1 + ReLU
-  const d1W = letoBrain.weights.dense1_w;
-  const d1B = letoBrain.weights.dense1_b;
-  const hidden = new Array(d1B.length).fill(0);
-  for (let j = 0; j < d1B.length; j++) {
-    let sum = d1B[j];
-    for (let i = 0; i < embDim; i++) sum += pooled[i] * d1W[i][j];
-    hidden[j] = Math.max(0, sum);
-  }
-
-  // Слой 4: Dense 2 + Softmax
-  const d2W = letoBrain.weights.dense2_w;
-  const d2B = letoBrain.weights.dense2_b;
-  const logits = new Array(d2B.length).fill(0);
-  for (let j = 0; j < d2B.length; j++) {
-    let sum = d2B[j];
-    for (let i = 0; i < hidden.length; i++) sum += hidden[i] * d2W[i][j];
-    logits[j] = sum;
-  }
-
-  const maxLogit = Math.max(...logits);
-  const exps = logits.map(x => Math.exp(x - maxLogit));
-  const sumExps = exps.reduce((a, b) => a + b, 0);
-  const probs = exps.map(x => x / sumExps);
-
-  let bestIdx = 0;
-  for (let i = 1; i < probs.length; i++) {
-    if (probs[i] > probs[bestIdx]) bestIdx = i;
-  }
-
-  const confidence = probs[bestIdx];
-  if (confidence < 0.45) {
-    return {
-      text: "Я пока не совсем понял вопрос. Попробуйте спросить про <b>безопасность (2FA), темы, новогодний ивент, анимации, профиль или скачивание APK</b>!",
-      conf: confidence
-    };
-  }
-
-  const formattedAnswer = letoBrain.answers[String(bestIdx)].replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-  return { text: formattedAnswer, conf: confidence };
+function layerNorm(vec, gamma, beta) {
+  const n = vec.length;
+  const mean = vec.reduce((a, b) => a + b, 0) / n;
+  const variance = vec.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
+  const std = Math.sqrt(variance + 1e-5);
+  return vec.map((v, i) => ((v - mean) / std) * gamma[i] + beta[i]);
 }
 
-function addMessage(htmlText, sender, conf = null) {
+function linear(vec, weight, bias = null) {
+  const outDim = weight.length;
+  const out = new Array(outDim).fill(0);
+  for (let i = 0; i < outDim; i++) {
+    let sum = bias ? bias[i] : 0;
+    const row = weight[i];
+    for (let j = 0; j < vec.length; j++) sum += vec[j] * row[j];
+    out[i] = sum;
+  }
+  return out;
+}
+
+function softmax(logits) {
+  const maxL = Math.max(...logits);
+  const exps = logits.map(x => Math.exp(x - maxL));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  return exps.map(x => x / sum);
+}
+
+function forwardGPT(ids) {
+  const cfg = gptModel.config;
+  const w = gptModel.weights;
+  const T = ids.length;
+  const C = cfg.n_embd;
+  const headSize = C / cfg.n_head;
+
+  let x = ids.map((id, pos) => {
+    const tok = w['token_embedding.weight'][id];
+    const p = w['position_embedding.weight'][pos];
+    return tok.map((v, i) => v + p[i]);
+  });
+
+  for (let l = 0; l < cfg.n_layer; l++) {
+    const ln1 = x.map(v => layerNorm(v, w[`blocks.${l}.ln1.weight`], w[`blocks.${l}.ln1.bias`]));
+    
+    const headOutputs = [];
+    for (let h = 0; h < cfg.n_head; h++) {
+      const Q = ln1.map(v => linear(v, w[`blocks.${l}.sa.heads.${h}.query.weight`]));
+      const K = ln1.map(v => linear(v, w[`blocks.${l}.sa.heads.${h}.key.weight`]));
+      const V = ln1.map(v => linear(v, w[`blocks.${l}.sa.heads.${h}.value.weight`]));
+
+      const attnOut = [];
+      for (let t = 0; t < T; t++) {
+        const scores = [];
+        for (let s = 0; s <= t; s++) {
+          let dot = 0;
+          for (let d = 0; d < headSize; d++) dot += Q[t][d] * K[s][d];
+          scores.push(dot / Math.sqrt(headSize));
+        }
+        const probs = softmax(scores);
+        const weightedV = new Array(headSize).fill(0);
+        for (let s = 0; s <= t; s++) {
+          for (let d = 0; d < headSize; d++) weightedV[d] += probs[s] * V[s][d];
+        }
+        attnOut.push(weightedV);
+      }
+      headOutputs.push(attnOut);
+    }
+
+    const concat = x.map((_, t) => [].concat(...headOutputs.map(ho => ho[t])));
+    const saProj = concat.map(v => linear(v, w[`blocks.${l}.sa.proj.weight`], w[`blocks.${l}.sa.proj.bias`]));
+    x = x.map((v, t) => v.map((val, i) => val + saProj[t][i]));
+
+    const ln2 = x.map(v => layerNorm(v, w[`blocks.${l}.ln2.weight`], w[`blocks.${l}.ln2.bias`]));
+    const ffOut = ln2.map(v => {
+      const h1 = linear(v, w[`blocks.${l}.ffwd.0.weight`], w[`blocks.${l}.ffwd.0.bias`]).map(val => Math.max(0, val));
+      return linear(h1, w[`blocks.${l}.ffwd.2.weight`], w[`blocks.${l}.ffwd.2.bias`]);
+    });
+    x = x.map((v, t) => v.map((val, i) => val + ffOut[t][i]));
+  }
+
+  const lastHidden = layerNorm(x[T - 1], w['ln_f.weight'], w['ln_f.bias']);
+  return linear(lastHidden, w['lm_head.weight'], w['lm_head.bias']);
+}
+
+function sampleWord(probs) {
+  const r = Math.random();
+  let cum = 0;
+  for (let i = 0; i < probs.length; i++) {
+    cum += probs[i];
+    if (r <= cum) return i;
+  }
+  return probs.length - 1;
+}
+
+async function generateStream(promptText, botBubble) {
+  if (!gptModel) {
+    botBubble.textContent = "Нейросеть ещё не загружена.";
+    return;
+  }
+
+  const fullPrompt = `пользователь: ${promptText.toLowerCase()}\nлето:`;
+  const tokens = fullPrompt.match(/[а-яёa-z0-9]+|\n|:/g) || [];
+  let ids = tokens.map(t => (t in word2idx ? word2idx[t] : 0));
+
+  const generated = [];
+  const temperature = 0.35;
+
+  for (let step = 0; step < 25; step++) {
+    const condIds = ids.slice(-gptModel.config.block_size);
+    const logits = forwardGPT(condIds).map(l => l / temperature);
+    const probs = softmax(logits);
+    const nextId = sampleWord(probs);
+    const nextWord = idx2word[nextId];
+
+    if (nextWord === '\n' || !nextWord) break;
+    if (nextWord !== '<unk>') {
+      generated.push(nextWord);
+      botBubble.textContent = generated.join(' ');
+      document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;
+    }
+
+    ids.push(nextId);
+    await new Promise(r => setTimeout(r, 45));
+  }
+
+  if (generated.length === 0) {
+    botBubble.textContent = "хм я пока не знаю что ответить спроси про каналы или настройки";
+  }
+}
+
+function addMessage(htmlText, sender) {
   const box = document.getElementById('chatBox');
   const div = document.createElement('div');
   div.className = 'msg ' + sender;
-  
-  let metaHtml = '';
-  if (conf !== null) {
-    metaHtml = `<div class="meta">уверенность ИИ: ${(conf * 100).toFixed(0)}%</div>`;
-  }
-  
-  div.innerHTML = htmlText + metaHtml;
+  div.innerHTML = htmlText;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
+  return div;
 }
 
 function askQuick(text) {
@@ -284,10 +345,8 @@ function sendMessage() {
   addMessage(text, 'user');
   input.value = '';
 
-  setTimeout(() => {
-    const reply = predictLetoAI(text);
-    addMessage(reply.text, 'bot', reply.conf);
-  }, 200);
+  const botBubble = addMessage('<i>думает...</i>', 'bot');
+  setTimeout(() => generateStream(text, botBubble), 100);
 }
 </script>
 
