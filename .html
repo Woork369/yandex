@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Помощник Лето AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #8ab886;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .chat-window {
+      width: 440px;
+      max-width: 96vw;
+      height: 660px;
+      max-height: 95vh;
+      background: #e6f2e4;
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      background: #ffffff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0088cc, #00aaff);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+    .title { font-weight: 600; font-size: 16px; color: #222; }
+    .status { font-size: 12px; color: #0088cc; margin-top: 2px; }
+    .status.error { color: #d93025; }
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 15px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-wrap: break-word;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .msg.bot {
+      background: #ffffff;
+      color: #222;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.user {
+      background: #effdde;
+      color: #111;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .meta {
+      font-size: 11px;
+      color: #888;
+      margin-top: 5px;
+      text-align: right;
+    }
+    .quick-prompts {
+      background: rgba(255, 255, 255, 0.85);
+      padding: 8px 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      border-top: 1px solid #dce6db;
+    }
+    .quick-prompts::-webkit-scrollbar { height: 4px; }
+    .quick-prompts::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+    .chip {
+      background: #ffffff;
+      border: 1px solid #cde0cc;
+      color: #2c5e2e;
+      border-radius: 14px;
+      padding: 5px 11px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip:hover { background: #effdde; }
+    .input-area {
+      background: #ffffff;
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      border-top: 1px solid #e0e0e0;
+    }
+    input {
+      flex: 1;
+      border: 1px solid #ddd;
+      border-radius: 20px;
+      padding: 10px 16px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: #0088cc; }
+    button.send-btn {
+      background: #0088cc;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    button.send-btn:hover { background: #0077b3; }
+  </style>
+</head>
+<body>
+
+<div class="chat-window">
+  <div class="header">
+    <div class="avatar">Л</div>
+    <div>
+      <div class="title">Помощник Лето AI ✓</div>
+      <div class="status" id="botStatus">Загрузка весов нейросети...</div>
+    </div>
+  </div>
+
+  <div class="messages" id="chatBox">
+    <div class="msg bot">
+      Привет! Я нейросеть мессенджера <b>Лето</b>. Задайте вопрос или нажмите на подсказку ниже!
+    </div>
+  </div>
+
+  <div class="quick-prompts">
+    <button class="chip" onclick="askQuick('как включить снег и гирлянду')">❄️ Новогодний ивент</button>
+    <button class="chip" onclick="askQuick('как включить двухфакторную аутентификацию')">🔒 Безопасность 2FA</button>
+    <button class="chip" onclick="askQuick('где скачать приложение на телефон apk')">📱 Скачать APK</button>
+    <button class="chip" onclick="askQuick('как сделать бэкап переписки')">💾 Бэкап данных</button>
+    <button class="chip" onclick="askQuick('поменять анимацию отправки самолетика')">✈️ Анимации</button>
+  </div>
+
+  <div class="input-area">
+    <input type="text" id="userInput" placeholder="Напишите вопрос..." onkeypress="if(event.key==='Enter') sendMessage()">
+    <button class="send-btn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+let letoBrain = null;
+
+// Ищем файл leto_ai_brain.json в той же папке, где лежит этот HTML
+fetch('./leto_ai_brain.json')
+  .then(res => {
+    if (!res.ok) throw new Error('Файл leto_ai_brain.json не найден в папке');
+    return res.json();
+  })
+  .then(data => {
+    letoBrain = data;
+    const statusEl = document.getElementById('botStatus');
+    statusEl.textContent = 'в сети • нейросеть активна';
+    statusEl.classList.remove('error');
+  })
+  .catch(err => {
+    const statusEl = document.getElementById('botStatus');
+    statusEl.textContent = 'ошибка загрузки (нужен http-сервер или GitHub)';
+    statusEl.classList.add('error');
+    addMessage(
+      '⚠️ <b>Не удалось прочитать leto_ai_brain.json.</b><br>Убедитесь, что файл лежит в одной папке с HTML, а страница открыта через локальный сервер (<code>http://localhost:8000</code>) или на <b>GitHub Pages</b>.',
+      'bot'
+    );
+  });
+
+function predictLetoAI(userText) {
+  if (!letoBrain) return { text: "Нейросеть ещё не загружена.", conf: 0 };
+
+  const cleanWords = userText.toLowerCase().replace(/[^\wа-яё\s]/gi, '').split(/\s+/).filter(Boolean);
+  const seq = new Array(12).fill(0);
+  for (let i = 0; i < Math.min(cleanWords.length, 12); i++) {
+    const idx = letoBrain.vocab.indexOf(cleanWords[i]);
+    seq[i] = idx !== -1 ? idx : 1;
+  }
+
+  // Слой 1 и 2: Embedding + GlobalAveragePooling1D
+  const embDim = letoBrain.weights.embedding[0].length;
+  const pooled = new Array(embDim).fill(0);
+  for (let i = 0; i < 12; i++) {
+    const wordVec = letoBrain.weights.embedding[seq[i]];
+    for (let j = 0; j < embDim; j++) {
+      pooled[j] += wordVec[j] / 12;
+    }
+  }
+
+  // Слой 3: Dense 1 + ReLU
+  const d1W = letoBrain.weights.dense1_w;
+  const d1B = letoBrain.weights.dense1_b;
+  const hidden = new Array(d1B.length).fill(0);
+  for (let j = 0; j < d1B.length; j++) {
+    let sum = d1B[j];
+    for (let i = 0; i < embDim; i++) sum += pooled[i] * d1W[i][j];
+    hidden[j] = Math.max(0, sum);
+  }
+
+  // Слой 4: Dense 2 + Softmax
+  const d2W = letoBrain.weights.dense2_w;
+  const d2B = letoBrain.weights.dense2_b;
+  const logits = new Array(d2B.length).fill(0);
+  for (let j = 0; j < d2B.length; j++) {
+    let sum = d2B[j];
+    for (let i = 0; i < hidden.length; i++) sum += hidden[i] * d2W[i][j];
+    logits[j] = sum;
+  }
+
+  const maxLogit = Math.max(...logits);
+  const exps = logits.map(x => Math.exp(x - maxLogit));
+  const sumExps = exps.reduce((a, b) => a + b, 0);
+  const probs = exps.map(x => x / sumExps);
+
+  let bestIdx = 0;
+  for (let i = 1; i < probs.length; i++) {
+    if (probs[i] > probs[bestIdx]) bestIdx = i;
+  }
+
+  const confidence = probs[bestIdx];
+  if (confidence < 0.45) {
+    return {
+      text: "Я пока не совсем понял вопрос. Попробуйте спросить про <b>безопасность (2FA), темы, новогодний ивент, анимации, профиль или скачивание APK</b>!",
+      conf: confidence
+    };
+  }
+
+  const formattedAnswer = letoBrain.answers[String(bestIdx)].replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+  return { text: formattedAnswer, conf: confidence };
+}
+
+function addMessage(htmlText, sender, conf = null) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = 'msg ' + sender;
+  
+  let metaHtml = '';
+  if (conf !== null) {
+    metaHtml = `<div class="meta">уверенность ИИ: ${(conf * 100).toFixed(0)}%</div>`;
+  }
+  
+  div.innerHTML = htmlText + metaHtml;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function askQuick(text) {
+  document.getElementById('userInput').value = text;
+  sendMessage();
+}
+
+function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  addMessage(text, 'user');
+  input.value = '';
+
+  setTimeout(() => {
+    const reply = predictLetoAI(text);
+    addMessage(reply.text, 'bot', reply.conf);
+  }, 200);
+}
+</script>
+
+</body>
+</html>
