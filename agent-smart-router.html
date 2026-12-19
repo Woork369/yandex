@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Agent</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f8fa;
+      --surface-elevated: #ffffff;
+      --surface-pill: #f0f2f5;
+      --border: #e4e7ec;
+      --border-strong: #d0d5dd;
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow-float: 0 10px 30px rgba(15, 23, 42, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      padding: 24px 18px 124px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Верхний блок с шестерёнкой и таймером */
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    .hex-logo {
+      width: 54px;
+      height: 54px;
+      background: var(--text-main);
+      clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+      flex-shrink: 0;
+    }
+
+    .hex-logo.spinning {
+      animation: spinGear 2.6s linear infinite;
+    }
+
+    @keyframes spinGear {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .hex-logo::after {
+      content: "";
+      width: 16px;
+      height: 16px;
+      background: var(--bg);
+      border-radius: 50%;
+    }
+
+    .timer-block {
+      text-align: right;
+    }
+
+    .timer-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    .control-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .control-btn:active {
+      transform: scale(0.94);
+      background: var(--surface-pill);
+    }
+
+    .play-triangle {
+      width: 0;
+      height: 0;
+      border-top: 6.5px solid transparent;
+      border-bottom: 6.5px solid transparent;
+      border-left: 10px solid var(--text-main);
+      margin-left: 2.5px;
+    }
+
+    .stop-square {
+      width: 11px;
+      height: 11px;
+      background: var(--text-main);
+      border-radius: 2px;
+    }
+
+    .timer-value {
+      font-size: 38px;
+      font-weight: 300;
+      letter-spacing: -1.2px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      transition: color 0.2s ease;
+    }
+
+    .timer-value.active {
+      color: var(--text-main);
+      font-weight: 400;
+    }
+
+    .status-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: #cbd5e1;
+      border-radius: 50%;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .status-dot.active {
+      background: var(--accent-green);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    /* Заголовок задачи */
+    .task-header {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .task-title {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .task-subtitle {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .task-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .key-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-main);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .key-drawer {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .key-drawer label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .key-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .key-row input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .key-row button {
+      background: var(--text-main);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .key-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    /* Таймлайн */
+    .timeline {
+      position: relative;
+      padding-left: 34px;
+    }
+
+    .timeline:empty {
+      display: none;
+    }
+
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 10px;
+      bottom: 10px;
+      width: 1.5px;
+      background: var(--border);
+    }
+
+    .step {
+      position: relative;
+      margin-bottom: 24px;
+      animation: fadeIn 0.22s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .step-node {
+      position: absolute;
+      left: -34px;
+      top: 2px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 1.5px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+
+    .step-node.active {
+      background: var(--text-main);
+      border-color: var(--text-main);
+      color: #ffffff;
+    }
+
+    .step-node.user {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .step-node svg {
+      width: 12px;
+      height: 12px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .step-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    .step-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 8px;
+    }
+
+    .tool-card-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+
+    pre {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Лог сканирования узлов */
+    .router-log {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .router-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+    }
+
+    .router-badge {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--surface-pill);
+      color: var(--text-secondary);
+    }
+
+    .router-badge.ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .router-badge.skip {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* Карточка сообщения/отчёта */
+    .report-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .report-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px 16px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      word-break: break-word;
+    }
+
+    .report-card code {
+      background: var(--surface-pill);
+      color: var(--text-main);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12.5px;
+    }
+
+    .report-card pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0;
+      overflow-x: auto;
+      color: var(--text-main);
+    }
+
+    .user-bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 16px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-main);
+      font-weight: 450;
+      word-break: break-word;
+    }
+
+    .artifact-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .artifact-item:active {
+      background: var(--surface-pill);
+      border-color: var(--border-strong);
+    }
+
+    .artifact-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      flex-shrink: 0;
+    }
+
+    .artifact-icon svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .artifact-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .artifact-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Плавающая кнопка вниз */
+    .scroll-pill {
+      position: fixed;
+      bottom: 88px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: var(--shadow-float);
+      z-index: 15;
+    }
+
+    .scroll-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-main);
+    }
+
+    /* Нижняя панель ввода */
+    .input-dock {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      padding: 14px 18px 22px;
+      background: linear-gradient(to top, #ffffff 80%, rgba(255, 255, 255, 0));
+      z-index: 20;
+    }
+
+    .input-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 26px;
+      padding: 7px 8px 7px 18px;
+      box-shadow: var(--shadow-md);
+      transition: border-color 0.15s ease;
+    }
+
+    .input-box:focus-within {
+      border-color: var(--text-main);
+    }
+
+    .input-box input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-size: 15px;
+    }
+
+    .input-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .send-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--text-main);
+      color: #ffffff;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .send-btn:active {
+      transform: scale(0.93);
+    }
+
+    .send-btn.inactive {
+      background: var(--surface-pill);
+      color: var(--text-muted);
+    }
+
+    .send-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hero">
+      <div class="hex-logo" id="gearLogo"></div>
+      <div class="timer-block">
+        <div class="timer-row">
+          <button class="control-btn" id="toggleRunBtn" title="Старт / Стоп">
+            <div class="play-triangle" id="controlIcon"></div>
+          </button>
+          <div class="timer-value" id="timerDisplay">0:00</div>
+        </div>
+        <div class="status-sub">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Остановлен</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="task-header">
+      <div class="task-title" id="taskTitle">Новая задача</div>
+      <div class="task-subtitle" id="taskSubtitle">Ожидает запроса</div>
+      <div class="meta-row">
+        <div class="task-meta" id="activeNodeBadge">Smart Router · Auto-Failover</div>
+        <button class="key-pill" id="toggleKeyBtn" type="button">API-ключ</button>
+      </div>
+      <div class="key-drawer hidden" id="keyDrawer">
+        <label for="apiKeyInput">Личный ключ Gemini (AIza...) или Groq (gsk_...)</label>
+        <div class="key-row">
+          <input type="password" id="apiKeyInput" placeholder="Необязательно — роутер сам ищет рабочий узел" />
+          <button type="button" id="saveKeyBtn">Сохранить</button>
+        </div>
+        <div class="key-hint">Умный роутер поочерёдно опрашивает узлы #1 — #8 (по 4 сек на узел), пропуская 429/CORS, пока не найдёт свободный канал.</div>
+      </div>
+    </div>
+
+    <div class="timeline" id="timeline"></div>
+
+    <button class="scroll-pill" id="scrollDownBtn">
+      <span class="scroll-pill-dot"></span>
+      <span>К текущему</span>
+    </button>
+
+    <div class="input-dock">
+      <form class="input-box" id="promptForm">
+        <input type="text" id="promptInput" placeholder="Написать запрос агенту..." autocomplete="off" />
+        <button class="send-btn inactive" id="sendBtn" type="submit" aria-label="Отправить">
+          <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let seconds = 0;
+    let isRunning = false;
+    let timerInterval = null;
+    let taskCounter = 0;
+    let abortRequested = false;
+    let preferredNodeIndex = 0; // Запоминает последний успешный шлюз!
+    let chatHistory = [
+      {
+        role: "system",
+        content: "Ты умный ИИ-агент в интерфейсе координатора. Отвечай чётко, по делу, структурированно и на русском языке."
+      }
+    ];
+
+    const ICONS = {
+      arrowUp: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+      terminal: '<svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+      pulse: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
+      message: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      file: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
+    };
+
+    const gearLogo = document.getElementById("gearLogo");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const toggleRunBtn = document.getElementById("toggleRunBtn");
+    const controlIcon = document.getElementById("controlIcon");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const taskTitle = document.getElementById("taskTitle");
+    const taskSubtitle = document.getElementById("taskSubtitle");
+    const activeNodeBadge = document.getElementById("activeNodeBadge");
+    const timeline = document.getElementById("timeline");
+    const promptForm = document.getElementById("promptForm");
+    const promptInput = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const scrollDownBtn = document.getElementById("scrollDownBtn");
+    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+    const keyDrawer = document.getElementById("keyDrawer");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+
+    apiKeyInput.value = localStorage.getItem("agent_custom_key") || "";
+
+    toggleKeyBtn.addEventListener("click", () => {
+      keyDrawer.classList.toggle("hidden");
+    });
+
+    saveKeyBtn.addEventListener("click", () => {
+      localStorage.setItem("agent_custom_key", apiKeyInput.value.trim());
+      keyDrawer.classList.add("hidden");
+    });
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function getCurrentHM() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, "0");
+      const m = String(now.getMinutes()).padStart(2, "0");
+      return `${h}:${m}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatStreamText(raw) {
+      let escaped = escapeHtml(raw);
+      escaped = escaped.replace(/```([\s\S]*?)```/g, "<pre>$1</pre>");
+      escaped = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
+      escaped = escaped.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      escaped = escaped.replace(/\n/g, "<br>");
+      return escaped;
+    }
+
+    function updateSendButtonState() {
+      const hasText = promptInput.value.trim().length > 0;
+      if (hasText && !isRunning) {
+        sendBtn.classList.remove("inactive");
+      } else {
+        sendBtn.classList.add("inactive");
+      }
+    }
+
+    function setRunningState(active, subtitleText) {
+      isRunning = active;
+      if (isRunning) {
+        abortRequested = false;
+        gearLogo.classList.add("spinning");
+        controlIcon.className = "stop-square";
+        statusDot.classList.add("active");
+        timerDisplay.classList.add("active");
+        statusText.textContent = `Работает · с ${getCurrentHM()}`;
+        if (subtitleText) taskSubtitle.textContent = subtitleText;
+
+        if (!timerInterval) {
+          timerInterval = setInterval(() => {
+            seconds++;
+            timerDisplay.textContent = formatTime(seconds);
+          }, 1000);
+        }
+      } else {
+        gearLogo.classList.remove("spinning");
+        controlIcon.className = "play-triangle";
+        statusDot.classList.remove("active");
+        timerDisplay.classList.remove("active");
+        statusText.textContent = "Остановлен";
+        if (subtitleText) taskSubtitle.textContent = subtitleText;
+
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      updateSendButtonState();
+    }
+
+    toggleRunBtn.addEventListener("click", () => {
+      if (isRunning) {
+        abortRequested = true;
+        setRunningState(false, "Остановлено пользователем");
+      } else {
+        setRunningState(true, "Активен");
+      }
+    });
+
+    ["input", "keyup", "change", "paste"].forEach(evt => {
+      promptInput.addEventListener(evt, updateSendButtonState);
+    });
+
+    function autoScroll() {
+      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 160;
+      if (nearBottom) {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      }
+      updateScrollPill();
+    }
+
+    function updateScrollPill() {
+      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 120;
+      scrollDownBtn.style.display = (!nearBottom && timeline.children.length > 0) ? "flex" : "none";
+    }
+
+    window.addEventListener("scroll", updateScrollPill);
+    scrollDownBtn.addEventListener("click", () => {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    });
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Fetch с жёстким таймаутом, чтобы мёртвый или заблокированный узел не висел 40 секунд
+    async function fetchWithTimeout(url, options, timeoutMs = 4500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(timer);
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        if (err.name === "AbortError") {
+          throw new Error("Таймаут (4.5с)");
+        }
+        throw err;
+      }
+    }
+
+    async function parseOpenAISSE(response, onChunk) {
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.body || !contentType.includes("text/event-stream")) {
+        const raw = await response.text();
+        try {
+          const json = JSON.parse(raw);
+          const content = json.choices?.[0]?.message?.content || json.response || json.text || "";
+          if (!content) return false;
+          const words = content.split(/(\s+)/);
+          for (const w of words) {
+            if (abortRequested) return true;
+            if (w) {
+              onChunk(w);
+              await sleep(20);
+            }
+          }
+          return true;
+        } catch (_) {
+          if (raw && !raw.trim().startsWith("{") && !raw.trim().startsWith("<")) {
+            const words = raw.split(/(\s+)/);
+            for (const w of words) {
+              if (abortRequested) return true;
+              if (w) {
+                onChunk(w);
+                await sleep(20);
+              }
+            }
+            return true;
+          }
+          return false;
+        }
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let gotAny = false;
+
+      while (true) {
+        if (abortRequested) {
+          reader.cancel();
+          return gotAny;
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith("data:")) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (dataStr === "[DONE]") return gotAny;
+          try {
+            const parsed = JSON.parse(dataStr);
+            if (parsed.error) throw new Error(parsed.error.message || "API Error");
+            const delta = parsed.choices?.[0]?.delta?.content || parsed.text || "";
+            if (delta) {
+              gotAny = true;
+              onChunk(delta);
+            }
+          } catch (e) {
+            if (e.message && !e.message.includes("JSON")) throw e;
+          }
+        }
+      }
+      return gotAny;
+    }
+
+    // Пул узлов #1 — #8: от простых GET-запросов (которые не требуют CORS preflight) до потоковых POST
+    function buildGatewayPool(messages) {
+      const compactPrompt = messages
+        .filter(m => m.role !== "system")
+        .slice(-4)
+        .map(m => `${m.role === "user" ? "Вопрос" : "Ответ"}: ${m.content}`)
+        .join("\n") + "\nОтвет на русском языке:";
+
+      const encoded = encodeURIComponent(compactPrompt);
+
+      return [
+        {
+          id: "Узел #430 · Duck/Search-AI",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout("https://api.llm7.io/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "text/plain" },
+              body: JSON.stringify({ model: "fast", messages, stream: false })
+            }, 5000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой ответ");
+          }
+        },
+        {
+          id: "Узел #431 · DeepSeek-V3 Zen",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout("https://opencode.ai/zen/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ model: "deepseek-v3-0324", messages, stream: true })
+            }, 5000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой поток");
+          }
+        },
+        {
+          id: "Узел #432 · Kilo Free Router",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout("https://api.kilo.ai/api/openrouter/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ model: "deepseek/deepseek-chat-v3-0324:free", messages, stream: true })
+            }, 5000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой поток");
+          }
+        },
+        {
+          id: "Узел #433 · LLM7 Stream",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout("https://api.llm7.io/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ model: "default", messages, stream: true })
+            }, 5000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой поток");
+          }
+        },
+        {
+          id: "Узел #434 · Pollinations Direct",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout(`https://text.pollinations.ai/${encoded}?seed=${Math.floor(Math.random()*99999)}`, {
+              method: "GET"
+            }, 6000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой ответ");
+          }
+        },
+        {
+          id: "Узел #435 · G4F Mirror",
+          run: async (onChunk) => {
+            const res = await fetchWithTimeout("https://g4f.dev/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ model: "gpt-4o-mini", messages, stream: true })
+            }, 5000);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const ok = await parseOpenAISSE(res, onChunk);
+            if (!ok) throw new Error("Пустой поток");
+          }
+        }
+      ];
+    }
+
+    async function callGoogleGemini(messages, apiKey, onChunk) {
+      const systemMsg = messages.find(m => m.role === "system")?.content || "";
+      const contents = messages
+        .filter(m => m.role !== "system")
+        .map(m => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }]
+        }));
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: systemMsg ? { parts: [{ text: systemMsg }] } : undefined,
+          contents: contents
+        })
+      }, 10000);
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Gemini (${res.status}): ${errText.slice(0, 120)}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        if (abortRequested) {
+          reader.cancel();
+          return;
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const jsonStr = trimmed.slice(5).trim();
+          if (!jsonStr || jsonStr === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const parts = parsed.candidates?.[0]?.content?.parts || [];
+            for (const p of parts) {
+              if (p.text) onChunk(p.text);
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    async function callGroq(messages, apiKey, onChunk) {
+      const res = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          messages: messages,
+          stream: true
+        })
+      }, 10000);
+      if (!res.ok) throw new Error(`Groq (${res.status})`);
+      await parseOpenAISSE(res, onChunk);
+    }
+
+    async function streamAIResponse(messages, onChunk, onRouteStatus) {
+      const customKey = (localStorage.getItem("agent_custom_key") || "").trim();
+
+      if (customKey.startsWith("AIza")) {
+        onRouteStatus("Google Gemini Official", "проверка");
+        await callGoogleGemini(messages, customKey, onChunk);
+        onRouteStatus("Google Gemini Official", "активен", "ok");
+        return;
+      }
+      if (customKey.startsWith("gsk_")) {
+        onRouteStatus("Groq Cloud Official", "проверка");
+        await callGroq(messages, customKey, onChunk);
+        onRouteStatus("Groq Cloud Official", "активен", "ok");
+        return;
+      }
+
+      const pool = buildGatewayPool(messages);
+      const total = pool.length;
+
+      // Начинаем с последнего рабочего узла и идём по кругу (#430 -> #431 -> #432...)
+      for (let offset = 0; offset < total; offset++) {
+        if (abortRequested) return;
+        const idx = (preferredNodeIndex + offset) % total;
+        const node = pool[idx];
+
+        onRouteStatus(node.id, "проверка...");
+        try {
+          await node.run(onChunk);
+          preferredNodeIndex = idx; // Запоминаем этот узел для следующих запросов!
+          activeNodeBadge.textContent = node.id;
+          onRouteStatus(node.id, "200 OK", "ok");
+          return;
+        } catch (err) {
+          const reason = (err.message || "ошибка").replace("Failed to fetch", "недоступен / CORS");
+          onRouteStatus(node.id, `${reason} → далее`, "skip");
+        }
+      }
+
+      if (window.location.protocol === "content:") {
+        throw new Error("Android-просмотрщик (content://) заблокировал все исходящие запросы. Откройте файл через обычный браузер (Chrome/Edge) или локальный/веб-сервер, либо укажите свой ключ Gemini/Groq.");
+      }
+      throw new Error("Все узлы (#430–#435) сейчас недоступны. Укажите бесплатный личный ключ Gemini (AIza...) или Groq (gsk_...) по кнопке «API-ключ» наверху.");
+    }
+
+    async function runAgentPipeline(userPrompt) {
+      taskCounter++;
+      const currentTaskId = `task_${Math.random().toString(36).substring(2, 9)}`;
+      const startTimestamp = Date.now();
+
+      if (taskCounter === 1) {
+        taskTitle.textContent = userPrompt;
+      }
+
+      setRunningState(true, "Сканирую свободные шлюзы...");
+
+      const userStep = document.createElement("div");
+      userStep.className = "step";
+      userStep.innerHTML = `
+        <div class="step-node user">${ICONS.arrowUp}</div>
+        <div class="report-label">Запрос координатора · ${getCurrentHM()}</div>
+        <div class="user-bubble">${escapeHtml(userPrompt)}</div>
+      `;
+      timeline.appendChild(userStep);
+      autoScroll();
+
+      await sleep(180);
+      if (abortRequested) return;
+
+      const toolStep = document.createElement("div");
+      toolStep.className = "step";
+      const toolArgs = JSON.stringify({
+        name: "router.find_available_gateway",
+        arguments: {
+          task_id: currentTaskId,
+          auto_failover: true,
+          query: userPrompt
+        }
+      }, null, 2);
+
+      toolStep.innerHTML = `
+        <div class="step-node active" id="node_${currentTaskId}">${ICONS.pulse}</div>
+        <div class="step-header">
+          <div class="step-title" id="title_${currentTaskId}">Подбираю свободный шлюз</div>
+          <div class="step-time" id="time_${currentTaskId}">0 с</div>
+        </div>
+        <div class="router-log" id="rlog_${currentTaskId}"></div>
+        <div class="tool-card hidden">
+          <div class="tool-card-top">
+            <span>Аргументы</span>
+            <span>use_tool</span>
+          </div>
+          <pre>${escapeHtml(toolArgs)}</pre>
+        </div>
+      `;
+
+      const header = toolStep.querySelector(".step-header");
+      const card = toolStep.querySelector(".tool-card");
+      header.addEventListener("click", () => card.classList.toggle("hidden"));
+      timeline.appendChild(toolStep);
+      autoScroll();
+
+      const routerLog = document.getElementById(`rlog_${currentTaskId}`);
+
+      function updateRouteLog(nodeName, statusText, badgeClass = "") {
+        taskSubtitle.textContent = `${nodeName}: ${statusText}`;
+        let row = routerLog.querySelector(`[data-node="${nodeName}"]`);
+        if (!row) {
+          row = document.createElement("div");
+          row.className = "router-row";
+          row.setAttribute("data-node", nodeName);
+          row.innerHTML = `<span>${escapeHtml(nodeName)}</span><span class="router-badge"></span>`;
+          routerLog.appendChild(row);
+        }
+        const badge = row.querySelector(".router-badge");
+        badge.textContent = statusText;
+        badge.className = `router-badge ${badgeClass}`;
+        autoScroll();
+      }
+
+      const stepTimer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTimestamp) / 1000);
+        const timeEl = document.getElementById(`time_${currentTaskId}`);
+        if (timeEl) timeEl.textContent = `${elapsed} с`;
+      }, 1000);
+
+      const reportStep = document.createElement("div");
+      reportStep.className = "step hidden";
+      reportStep.innerHTML = `
+        <div class="step-node">${ICONS.message}</div>
+        <div class="report-label" id="rep_label_${currentTaskId}">Пишет координатору · В процессе</div>
+        <div class="report-card" id="rep_card_${currentTaskId}"></div>
+      `;
+      timeline.appendChild(reportStep);
+
+      const reportCard = document.getElementById(`rep_card_${currentTaskId}`);
+      const reportLabel = document.getElementById(`rep_label_${currentTaskId}`);
+
+      chatHistory.push({ role: "user", content: userPrompt });
+
+      let fullReply = "";
+      let cardRevealed = false;
+
+      function revealReportStep() {
+        if (!cardRevealed) {
+          cardRevealed = true;
+          reportStep.classList.remove("hidden");
+          document.getElementById(`title_${currentTaskId}`).textContent = "Генерирую ответ нейросети";
+          taskSubtitle.textContent = "Пишу ответ в реальном времени";
+        }
+      }
+
+      try {
+        await streamAIResponse(
+          chatHistory,
+          (chunk) => {
+            if (!chunk) return;
+            revealReportStep();
+            fullReply += chunk;
+            reportCard.innerHTML = formatStreamText(fullReply);
+            autoScroll();
+          },
+          updateRouteLog
+        );
+
+        clearInterval(stepTimer);
+        const totalSec = Math.max(1, Math.floor((Date.now() - startTimestamp) / 1000));
+        const nodeEl = document.getElementById(`node_${currentTaskId}`);
+        if (nodeEl) {
+          nodeEl.classList.remove("active");
+          nodeEl.innerHTML = ICONS.terminal;
+        }
+        document.getElementById(`title_${currentTaskId}`).textContent = "Выполнил запрос и сформировал отчёт";
+        document.getElementById(`time_${currentTaskId}`).textContent = `${totalSec} с`;
+
+        if (fullReply.trim().length > 0) {
+          revealReportStep();
+          reportLabel.textContent = `Отчитался координатору · Готово · ${getCurrentHM()}`;
+          chatHistory.push({ role: "assistant", content: fullReply });
+
+          const fileName = `report-${currentTaskId}.md`;
+          const byteSize = new Blob([fullReply]).size;
+          const sizeLabel = byteSize > 1024 ? `${(byteSize / 1024).toFixed(1)} КБ` : `${byteSize} Б`;
+
+          const artifactDiv = document.createElement("div");
+          artifactDiv.className = "artifact-item";
+          artifactDiv.innerHTML = `
+            <div class="artifact-icon">${ICONS.file}</div>
+            <div>
+              <div class="artifact-name">${fileName}</div>
+              <div class="artifact-meta">MARKDOWN · ${sizeLabel} · Скачать файл</div>
+            </div>
+          `;
+          artifactDiv.addEventListener("click", () => downloadTextFile(fileName, fullReply));
+          reportCard.appendChild(artifactDiv);
+        } else {
+          reportStep.remove();
+        }
+
+        setRunningState(false, "Готово · Ожидает следующего запроса");
+      } catch (err) {
+        clearInterval(stepTimer);
+        chatHistory.pop();
+        const nodeEl = document.getElementById(`node_${currentTaskId}`);
+        if (nodeEl) {
+          nodeEl.classList.remove("active");
+          nodeEl.innerHTML = ICONS.terminal;
+        }
+        revealReportStep();
+        reportLabel.textContent = `Ошибка выполнения · ${getCurrentHM()}`;
+        reportCard.innerHTML = `<span style="color:#dc2626;">${escapeHtml(err.message || String(err))}</span>`;
+        setRunningState(false, "Ошибка · Ожидает запроса");
+      } finally {
+        updateSendButtonState();
+        autoScroll();
+      }
+    }
+
+    function handleSend() {
+      const text = promptInput.value.trim();
+      if (!text) return;
+      if (isRunning) {
+        abortRequested = true;
+      }
+      promptInput.value = "";
+      updateSendButtonState();
+      runAgentPipeline(text);
+    }
+
+    promptForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      handleSend();
+    });
+
+    sendBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      handleSend();
+    });
+  </script>
+</body>
+</html>
